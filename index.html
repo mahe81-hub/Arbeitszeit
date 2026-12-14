@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14243a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>Meine Arbeitszeit</title>
+<style>
+:root{color-scheme:light;--navy:#14243a;--blue:#245b91;--bg:#f2f5f9;--line:#dce3ec;--muted:#66758a;--green:#147d54;--red:#b54747}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#182435;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--navy);color:white;padding:22px 18px 20px}header h1{font-size:23px;margin:0 0 5px}header p{margin:0;color:#d4dfeb;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:14px}
+.tile,.panel,.day{background:white;border:1px solid var(--line);border-radius:14px}.tile{padding:12px}.tile span{display:block;color:var(--muted);font-size:12px}.tile strong{display:block;font-size:21px;margin-top:4px;font-variant-numeric:tabular-nums}
+.panel{padding:14px;margin-bottom:13px}.panel h2{font-size:17px;margin:0 0 12px}.day{padding:13px;margin-bottom:9px}
+.dayhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}.dayname{font-weight:700}.date{font-size:12px;color:var(--muted);margin-left:7px}.weekend{color:#7b4ca0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:block;color:var(--muted);font-size:12px}
+input[type=time]{width:100%;margin-top:5px;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;color:#172335;font:16px -apple-system,BlinkMacSystemFont,sans-serif}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:11px;padding-top:10px;border-top:1px solid #edf0f4}.metric span{display:block;color:var(--muted);font-size:11px}.metric b{display:block;font-size:14px;margin-top:3px;font-variant-numeric:tabular-nums}
+.plus{color:var(--green)}.minus{color:var(--red)}.note{font-size:12px;color:var(--muted);line-height:1.45;margin:10px 0 0}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,.filebtn{border:0;border-radius:10px;padding:11px 13px;background:var(--blue);color:white;font-weight:600;font-size:14px}button.secondary,.filebtn.secondary{background:#e8eef5;color:#23364d}button.danger{background:#fff0f0;color:#a52e2e}.filebtn{display:inline-block}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
+@media(min-width:620px){.summary{grid-template-columns:repeat(4,1fr)}.day{padding:15px}}
+</style>
+</head>
+<body>
+<header><h1>Meine Arbeitszeit</h1><p>14.12.2026 bis 13.01.2027 · unabhängig vom Apple Kalender</p></header>
+<main>
+<section class="summary" aria-label="Monatsübersicht">
+<div class="tile"><span>Arbeitszeit netto</span><strong id="totalNet">0:00 h</strong></div>
+<div class="tile"><span>Überstunden gesamt</span><strong id="totalExtra">0:00 h</strong></div>
+<div class="tile"><span>Erfasste Tage</span><strong id="daysCount">0</strong></div>
+<div class="tile"><span>Abgezogene Pausen</span><strong id="totalBreak">0:00 h</strong></div>
+</section>
+<section class="panel"><h2>Dein Erfassungszeitraum</h2><strong>Montag, 14. Dezember 2026 – Mittwoch, 13. Januar 2027</strong>
+<p class="note">Jeder Kalendertag zählt, auch Samstag und Sonntag. Sobald Beginn und Ende eingetragen sind, zieht die App automatisch 60 Minuten Pause ab. Die tägliche Kernarbeitszeit beträgt 8:00 Stunden. Überstunden zeigen nur positive Stunden oberhalb dieser 8 Stunden; die Abweichung zeigt auch Minusstunden.</p></section>
+<div id="days"></div>
+<section class="panel"><h2>Daten sichern</h2><div class="controls">
+<button id="csv">CSV exportieren</button><button class="secondary" id="backup">Backup speichern</button>
+<label class="filebtn secondary">Backup laden<input id="restore" type="file" accept="application/json,.json" hidden></label>
+</div><p class="note">Deine Einträge werden nur im lokalen Speicher dieses Browsers auf diesem Gerät gespeichert. Sie werden nicht an GitHub übertragen. Exportiere regelmäßig ein Backup.</p></section>
+</main>
+<footer>Netto = Ende − Beginn − 1:00 h · Überstunden = Netto − 8:00 h (nur positive Werte)</footer>
+<script>
+(()=>{'use strict';
+const KEY='arbeitszeit-app-v1',from=new Date(2026,11,14),days=Array.from({length:31},(_,i)=>new Date(2026,11,14+i));
+const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dateFmt=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear();
+const timeMin=s=>{if(!s)return null;const p=s.split(':').map(Number);return p[0]*60+p[1]};
+const fmt=n=>{const sign=n<0?'-':'';n=Math.abs(Math.round(n));return sign+Math.floor(n/60)+':'+pad(n%60)+' h'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let records={};try{records=JSON.parse(localStorage.getItem(KEY)||'{}');if(!records||typeof records!=='object'||Array.isArray(records))records={}}catch(e){records={}}
+const get=k=>records[k]||{start:'',end:''};
+function calc(k){const r=get(k),a=timeMin(r.start),b=timeMin(r.end);if(a===null||b===null)return{ok:false,net:0,extra:0,balance:0};let gross=b-a;if(gross<0)gross+=1440;const net=Math.max(0,gross-60);return{ok:true,net,extra:Math.max(0,net-480),balance:net-480}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));return true}catch(e){alert('Speichern fehlgeschlagen. Bitte Speicherplatz prüfen und ein Backup exportieren.');return false}}
+function render(){
+const totals=days.reduce((t,d)=>{const c=calc(iso(d));if(c.ok){t.net+=c.net;t.extra+=c.extra;t.break+=60;t.count++}return t},{net:0,extra:0,break:0,count:0});
+document.getElementById('totalNet').textContent=fmt(totals.net);document.getElementById('totalExtra').textContent=fmt(totals.extra);document.getElementById('daysCount').textContent=totals.count;document.getElementById('totalBreak').textContent=fmt(totals.break);
+document.getElementById('days').innerHTML=days.map(d=>{const k=iso(d),r=get(k),c=calc(k),wd=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][d.getDay()],we=d.getDay()===0||d.getDay()===6;
+return '<article class="day"><div class="dayhead"><div><span class="dayname '+(we?'weekend':'')+'">'+wd+'</span><span class="date">'+dateFmt(d)+'</span></div><span style="font-size:12px;color:'+(c.ok?'#147d54':'#8a96a5')+'">'+(c.ok?'Gespeichert':'Noch offen')+'</span></div><div class="fields"><label>Arbeitsbeginn<input type="time" data-date="'+k+'" data-field="start" value="'+esc(r.start||'')+'"></label><label>Arbeitsende<input type="time" data-date="'+k+'" data-field="end" value="'+esc(r.end||'')+'"></label></div><div class="metrics"><div class="metric"><span>Netto (− 1 h Pause)</span><b>'+(c.ok?fmt(c.net):'—')+'</b></div><div class="metric"><span>Über 8 h Kernzeit</span><b class="'+(c.extra>0?'plus':'')+'">'+(c.ok?fmt(c.extra):'—')+'</b></div><div class="metric"><span>Abweichung zu 8 h</span><b class="'+(c.ok?(c.balance>=0?'plus':'minus'):'')+'">'+(c.ok?(c.balance>0?'+':'')+fmt(c.balance):'—')+'</b></div></div><div style="text-align:right;margin-top:8px"><button class="danger" data-clear="'+k+'" type="button">Tag leeren</button></div></article>'}).join('');
+document.querySelectorAll('input[type=time]').forEach(el=>el.addEventListener('change',e=>{const k=e.target.dataset.date,f=e.target.dataset.field;records[k]=records[k]||{start:'',end:''};records[k][f]=e.target.value;persist();render()}));
+document.querySelectorAll('[data-clear]').forEach(el=>el.addEventListener('click',()=>{delete records[el.dataset.clear];persist();render()}));
+}
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+document.getElementById('csv').onclick=()=>{const rows=[['Datum','Wochentag','Beginn','Ende','Pause Minuten','Netto Minuten','Überstunden Minuten','Abweichung Minuten']];days.forEach(d=>{const k=iso(d),r=get(k),c=calc(k);rows.push([dateFmt(d),['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][d.getDay()],r.start||'',r.end||'',c.ok?60:0,c.ok?c.net:'',c.ok?c.extra:'',c.ok?c.balance:''])});const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'Zeiterfassung_14-12-2026_bis_13-01-2027.csv')};
+document.getElementById('backup').onclick=()=>download(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}),'Zeiterfassung_Backup.json');
+document.getElementById('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error();for(const [k,v] of Object.entries(obj)){if(/^2026-12-(1[4-9]|2[0-9]|3[01])$|^2027-01-(0[1-9]|1[0-3])$/.test(k)&&v&&typeof v==='object'&&typeof v.start==='string'&&typeof v.end==='string')records[k]={start:v.start,end:v.end}}persist();render();alert('Backup wurde geladen.')}catch(err){alert('Die Datei ist kein gültiges Zeiterfassungs-Backup.')}e.target.value=''};
+render();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+})();
+</script>
+</body></html>
