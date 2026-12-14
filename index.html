@@ -26,6 +26,21 @@ input[type=time]{width:100%;margin-top:5px;border:1px solid #cbd5e1;border-radiu
 .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,.filebtn{border:0;border-radius:10px;padding:11px 13px;background:var(--blue);color:white;font-weight:600;font-size:14px}button.secondary,.filebtn.secondary{background:#e8eef5;color:#23364d}button.danger{background:#fff0f0;color:#a52e2e}.filebtn{display:inline-block}
 footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
 @media(min-width:620px){.summary{grid-template-columns:repeat(4,1fr)}.day{padding:15px}}
+
+.tablewrap{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+th,td{padding:9px 7px;text-align:right;border-bottom:1px solid #e8edf3;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600;background:#f8fafc}
+.accountgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.accountfield input,.accountfield select{width:100%;margin-top:5px;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;color:#172335;font:16px -apple-system,BlinkMacSystemFont,sans-serif}
+.accountentry{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #edf0f4;font-size:13px}
+.accountentry:last-child{border-bottom:0}
+.accountentry small{display:block;color:var(--muted);margin-top:3px}
+.accounttiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+.accounttiles .tile strong{font-size:19px}
+@media(min-width:620px){.accountgrid{grid-template-columns:repeat(3,1fr)}}
+
 </style>
 </head>
 <body>
@@ -33,44 +48,116 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
 <main>
 <section class="summary" aria-label="Monatsübersicht">
 <div class="tile"><span>Arbeitszeit netto</span><strong id="totalNet">0:00 h</strong></div>
-<div class="tile"><span>Überstunden gesamt</span><strong id="totalExtra">0:00 h</strong></div>
+<div class="tile"><span>Überstunden im Zeitraum</span><strong id="totalExtra">0:00 h</strong></div>
 <div class="tile"><span>Erfasste Tage</span><strong id="daysCount">0</strong></div>
 <div class="tile"><span>Abgezogene Pausen</span><strong id="totalBreak">0:00 h</strong></div>
 </section>
 <section class="panel"><h2>Dein Erfassungszeitraum</h2><strong>Montag, 14. Dezember 2026 – Mittwoch, 13. Januar 2027</strong>
 <p class="note">Jeder Kalendertag zählt, auch Samstag und Sonntag. Sobald Beginn und Ende eingetragen sind, zieht die App automatisch 60 Minuten Pause ab. Die tägliche Kernarbeitszeit beträgt 8:00 Stunden. Überstunden zeigen nur positive Stunden oberhalb dieser 8 Stunden; die Abweichung zeigt auch Minusstunden.</p></section>
 <div id="days"></div>
+
+<section class="panel"><h2>Wochenabschluss – Plusstunden-Saldo</h2>
+<p class="note">Jede Woche wird separat abgeschlossen. Der laufende Saldo übernimmt Plus- und Minusstunden aus den erfassten Tagen und zieht gebuchten Freizeitausgleich ab. Der Eröffnungssaldo kann im Arbeitszeitkonto angepasst werden.</p>
+<div id="weeklySummary" class="tablewrap"></div></section>
+<section class="panel"><h2>Überstunden- und Urlaubskonto</h2>
+<div class="accounttiles">
+<div class="tile"><span>Aktueller Überstunden-Saldo</span><strong id="accountOvertime">0:00 h</strong></div>
+<div class="tile"><span>Urlaub 2026 noch verfügbar</span><strong id="vacation2026">3 Tage</strong></div>
+<div class="tile"><span>Urlaub 2027 inkl. Übertrag</span><strong id="vacation2027">33 Tage</strong></div>
+<div class="tile"><span>Jahresanspruch ab 2027</span><strong>30 Tage</strong></div>
+</div>
+<div class="accountgrid">
+<label class="accountfield">Eröffnungssaldo Überstunden (Stunden)
+<input id="openingBalance" type="number" step="0.25" min="-9999" max="9999" value="0"></label>
+<label class="accountfield">Datum Freizeitausgleich / Urlaub
+<input id="absenceDate" type="date" value="2026-12-14"></label>
+<label class="accountfield">Art
+<select id="absenceType"><option value="vacation">Urlaub (Tage)</option><option value="comp">Überstunden-Freizeitausgleich (Stunden)</option></select></label>
+<label class="accountfield">Menge (Urlaub: Tage / Freizeit: Stunden)
+<input id="absenceAmount" type="number" step="0.5" min="0.5" max="30" value="1"></label>
+</div>
+<div class="controls" style="margin-top:10px"><button id="addAbsence" type="button">Eintrag übernehmen</button><button class="secondary" id="resetOpening" type="button">Eröffnungssaldo auf 0 setzen</button></div>
+<div id="absenceList" style="margin-top:10px"></div>
+<p class="note">Urlaub: Für 2026 sind 27 von 30 Tagen bereits verbraucht; 3 Tage sind noch offen. Für 2027 werden 30 neue Tage plus der tatsächlich verbleibende Rest aus 2026 angesetzt. Freizeitausgleich wird stundenweise vom Überstundenkonto abgezogen. Einträge und Konten bleiben lokal auf diesem iPhone.</p>
+</section>
+
 <section class="panel"><h2>Daten sichern</h2><div class="controls">
 <button id="csv">CSV exportieren</button><button class="secondary" id="backup">Backup speichern</button>
 <label class="filebtn secondary">Backup laden<input id="restore" type="file" accept="application/json,.json" hidden></label>
 </div><p class="note">Deine Einträge werden nur im lokalen Speicher dieses Browsers auf diesem Gerät gespeichert. Sie werden nicht an GitHub übertragen. Exportiere regelmäßig ein Backup.</p></section>
 </main>
-<footer>Netto = Ende − Beginn − 1:00 h · Überstunden = Netto − 8:00 h (nur positive Werte)</footer>
+<footer>Netto = Ende − Beginn − 1:00 h · Tagesabweichung = Netto − 8:00 h · Wochen- und Kontensaldo werden fortgeschrieben</footer>
 <script>
 (()=>{'use strict';
-const KEY='arbeitszeit-app-v1',from=new Date(2026,11,14),days=Array.from({length:31},(_,i)=>new Date(2026,11,14+i));
+const KEY='arbeitszeit-app-v1',ACCOUNT_KEY='arbeitszeit-app-accounts-v1';
+const days=Array.from({length:31},(_,i)=>new Date(2026,11,14+i));
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const dateFmt=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear();
 const timeMin=s=>{if(!s)return null;const p=s.split(':').map(Number);return p[0]*60+p[1]};
 const fmt=n=>{const sign=n<0?'-':'';n=Math.abs(Math.round(n));return sign+Math.floor(n/60)+':'+pad(n%60)+' h'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let records={};try{records=JSON.parse(localStorage.getItem(KEY)||'{}');if(!records||typeof records!=='object'||Array.isArray(records))records={}}catch(e){records={}}
+let account={openingMinutes:0,entries:[]};
+try{const saved=JSON.parse(localStorage.getItem(ACCOUNT_KEY)||'null');if(saved&&typeof saved==='object'){account.openingMinutes=Number.isFinite(saved.openingMinutes)?saved.openingMinutes:0;account.entries=Array.isArray(saved.entries)?saved.entries.filter(x=>x&&typeof x.id==='string'&&typeof x.date==='string'&&(x.type==='vacation'||x.type==='comp')&&Number.isFinite(x.amount)&&x.amount>0):[]}}catch(e){}
 const get=k=>records[k]||{start:'',end:''};
-function calc(k){const r=get(k),a=timeMin(r.start),b=timeMin(r.end);if(a===null||b===null)return{ok:false,net:0,extra:0,balance:0};let gross=b-a;if(gross<0)gross+=1440;const net=Math.max(0,gross-60);return{ok:true,net,extra:Math.max(0,net-480),balance:net-480}}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));return true}catch(e){alert('Speichern fehlgeschlagen. Bitte Speicherplatz prüfen und ein Backup exportieren.');return false}}
-function render(){
-const totals=days.reduce((t,d)=>{const c=calc(iso(d));if(c.ok){t.net+=c.net;t.extra+=c.extra;t.break+=60;t.count++}return t},{net:0,extra:0,break:0,count:0});
-document.getElementById('totalNet').textContent=fmt(totals.net);document.getElementById('totalExtra').textContent=fmt(totals.extra);document.getElementById('daysCount').textContent=totals.count;document.getElementById('totalBreak').textContent=fmt(totals.break);
-document.getElementById('days').innerHTML=days.map(d=>{const k=iso(d),r=get(k),c=calc(k),wd=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][d.getDay()],we=d.getDay()===0||d.getDay()===6;
-return '<article class="day"><div class="dayhead"><div><span class="dayname '+(we?'weekend':'')+'">'+wd+'</span><span class="date">'+dateFmt(d)+'</span></div><span style="font-size:12px;color:'+(c.ok?'#147d54':'#8a96a5')+'">'+(c.ok?'Gespeichert':'Noch offen')+'</span></div><div class="fields"><label>Arbeitsbeginn<input type="time" data-date="'+k+'" data-field="start" value="'+esc(r.start||'')+'"></label><label>Arbeitsende<input type="time" data-date="'+k+'" data-field="end" value="'+esc(r.end||'')+'"></label></div><div class="metrics"><div class="metric"><span>Netto (− 1 h Pause)</span><b>'+(c.ok?fmt(c.net):'—')+'</b></div><div class="metric"><span>Über 8 h Kernzeit</span><b class="'+(c.extra>0?'plus':'')+'">'+(c.ok?fmt(c.extra):'—')+'</b></div><div class="metric"><span>Abweichung zu 8 h</span><b class="'+(c.ok?(c.balance>=0?'plus':'minus'):'')+'">'+(c.ok?(c.balance>0?'+':'')+fmt(c.balance):'—')+'</b></div></div><div style="text-align:right;margin-top:8px"><button class="danger" data-clear="'+k+'" type="button">Tag leeren</button></div></article>'}).join('');
-document.querySelectorAll('input[type=time]').forEach(el=>el.addEventListener('change',e=>{const k=e.target.dataset.date,f=e.target.dataset.field;records[k]=records[k]||{start:'',end:''};records[k][f]=e.target.value;persist();render()}));
-document.querySelectorAll('[data-clear]').forEach(el=>el.addEventListener('click',()=>{delete records[el.dataset.clear];persist();render()}));
+function calc(k){const r=get(k),a=timeMin(r.start),b=timeMin(r.end);if(a===null||b===null)return{ok:false,net:0,balance:0};let gross=b-a;if(gross<0)gross+=1440;const net=Math.max(0,gross-60);return{ok:true,net,balance:net-480}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(records));localStorage.setItem(ACCOUNT_KEY,JSON.stringify(account));return true}catch(e){alert('Speichern fehlgeschlagen. Bitte Speicherplatz prüfen und ein Backup exportieren.');return false}}
+function weekKey(d){const x=new Date(d);const day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);return iso(x)}
+function compMinutesThrough(date){return account.entries.filter(e=>e.type==='comp'&&e.date<=date).reduce((s,e)=>s+Math.round(e.amount*60),0)}
+function openingMinutes(){return Math.round(account.openingMinutes)}
+function vacationRemaining(year){
+ if(year===2026)return Math.max(0,3-account.entries.filter(e=>e.type==='vacation'&&e.date>='2026-12-14'&&e.date.slice(0,4)==='2026').reduce((s,e)=>s+e.amount,0));
+ if(year===2027)return Math.max(0,30+vacationRemaining(2026)-account.entries.filter(e=>e.type==='vacation'&&e.date.slice(0,4)==='2027').reduce((s,e)=>s+e.amount,0));
+ const prev=vacationRemaining(year-1);
+ return Math.max(0,30+prev-account.entries.filter(e=>e.type==='vacation'&&e.date.slice(0,4)===String(year)).reduce((s,e)=>s+e.amount,0));
 }
+function renderDays(){
+ const totals=days.reduce((t,d)=>{const c=calc(iso(d));if(c.ok){t.net+=c.net;t.count++;t.break+=60;t.balance+=c.balance}return t},{net:0,count:0,break:0,balance:0});
+ document.getElementById('totalNet').textContent=fmt(totals.net);
+ document.getElementById('totalExtra').textContent=fmt(totals.balance);
+ document.getElementById('daysCount').textContent=totals.count;
+ document.getElementById('totalBreak').textContent=fmt(totals.break);
+ document.getElementById('days').innerHTML=days.map(d=>{const k=iso(d),r=get(k),c=calc(k),wd=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][d.getDay()],we=d.getDay()===0||d.getDay()===6;
+ return '<article class="day"><div class="dayhead"><div><span class="dayname '+(we?'weekend':'')+'">'+wd+'</span><span class="date">'+dateFmt(d)+'</span></div><span style="font-size:12px;color:'+(c.ok?'#147d54':'#8a96a5')+'">'+(c.ok?'Gespeichert':'Noch offen')+'</span></div><div class="fields"><label>Arbeitsbeginn<input type="time" data-date="'+k+'" data-field="start" value="'+esc(r.start||'')+'"></label><label>Arbeitsende<input type="time" data-date="'+k+'" data-field="end" value="'+esc(r.end||'')+'"></label></div><div class="metrics"><div class="metric"><span>Netto (− 1 h Pause)</span><b>'+(c.ok?fmt(c.net):'—')+'</b></div><div class="metric"><span>Plusstunden (nur positiv)</span><b class="'+(c.balance>0?'plus':'')+'">'+(c.ok?fmt(Math.max(0,c.balance)):'—')+'</b></div><div class="metric"><span>Abweichung zu 8 h</span><b class="'+(c.ok?(c.balance>=0?'plus':'minus'):'')+'">'+(c.ok?(c.balance>0?'+':'')+fmt(c.balance):'—')+'</b></div></div><div style="text-align:right;margin-top:8px"><button class="danger" data-clear="'+k+'" type="button">Tag leeren</button></div></article>'}).join('');
+ document.querySelectorAll('input[type=time]').forEach(el=>el.addEventListener('change',e=>{const k=e.target.dataset.date,f=e.target.dataset.field;records[k]=records[k]||{start:'',end:''};records[k][f]=e.target.value;persist();renderAll()}));
+ document.querySelectorAll('[data-clear]').forEach(el=>el.addEventListener('click',()=>{delete records[el.dataset.clear];persist();renderAll()}));
+}
+function renderWeeks(){
+ const weeks=new Map();days.forEach(d=>{const k=weekKey(d);if(!weeks.has(k))weeks.set(k,{start:k,net:0,delta:0,days:0}) ;const c=calc(iso(d));if(c.ok){const w=weeks.get(k);w.net+=c.net;w.delta+=c.balance;w.days++}});
+ let running=openingMinutes();let rows='';
+ for(const w of weeks.values()){const start=new Date(w.start+'T12:00:00'),end=new Date(start);end.setDate(end.getDate()+6);const keyEnd=iso(end);const comp=account.entries.filter(e=>e.type==='comp'&&e.date>=w.start&&e.date<=keyEnd).reduce((s,e)=>s+Math.round(e.amount*60),0);running+=w.delta-comp;
+ rows+='<tr><td>'+dateFmt(start)+'–'+dateFmt(end)+'</td><td>'+w.days+'</td><td>'+fmt(w.net)+'</td><td class="'+(w.delta>=0?'plus':'minus')+'">'+(w.delta>0?'+':'')+fmt(w.delta)+'</td><td>'+fmt(comp)+'</td><td class="'+(running>=0?'plus':'minus')+'"><strong>'+(running>0?'+':'')+fmt(running)+'</strong></td></tr>'}
+ document.getElementById('weeklySummary').innerHTML='<table><thead><tr><th>Woche</th><th>Tage</th><th>Netto</th><th>Plus / Minus</th><th>Freizeit</th><th>Saldo nach Woche</th></tr></thead><tbody>'+rows+'</tbody></table>';
+ const last=days[days.length-1],balance=running;
+ document.getElementById('accountOvertime').textContent=(balance>0?'+':'')+fmt(balance);
+ document.getElementById('accountOvertime').className=balance>=0?'plus':'minus';
+ document.getElementById('vacation2026').textContent=vacationRemaining(2026).toLocaleString('de-DE')+' Tage';
+ document.getElementById('vacation2027').textContent=(30+vacationRemaining(2026)).toLocaleString('de-DE')+' Tage';
+ document.getElementById('openingBalance').value=(account.openingMinutes/60).toString();
+}
+function renderEntries(){
+ const list=document.getElementById('absenceList');
+ if(!account.entries.length){list.innerHTML='<p class="note">Noch keine Urlaubs- oder Freizeitausgleichseinträge.</p>';return}
+ list.innerHTML=account.entries.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>'<div class="accountentry"><div><strong>'+dateFmt(new Date(e.date+'T12:00:00'))+' · '+(e.type==='vacation'?'Urlaub':'Freizeitausgleich')+'</strong><small>'+(e.type==='vacation'?e.amount+' Urlaubstag(e)':e.amount+' Stunden')+'</small></div><button class="danger" type="button" data-entry-delete="'+esc(e.id)+'">Löschen</button></div>').join('');
+ document.querySelectorAll('[data-entry-delete]').forEach(b=>b.addEventListener('click',()=>{account.entries=account.entries.filter(e=>e.id!==b.dataset.entryDelete);persist();renderAll()}));
+}
+function renderAll(){renderDays();renderWeeks();renderEntries()}
+document.getElementById('openingBalance').addEventListener('change',e=>{const n=Number(e.target.value);if(Number.isFinite(n)){account.openingMinutes=Math.round(n*60);persist();renderAll()}});
+document.getElementById('resetOpening').addEventListener('click',()=>{account.openingMinutes=0;persist();renderAll()});
+document.getElementById('absenceType').addEventListener('change',e=>{document.getElementById('absenceAmount').step=e.target.value==='vacation'?'0.5':'0.25';document.getElementById('absenceAmount').value='1'});
+document.getElementById('addAbsence').addEventListener('click',()=>{
+ const date=document.getElementById('absenceDate').value,type=document.getElementById('absenceType').value,amount=Number(document.getElementById('absenceAmount').value);
+ if(!date||!Number.isFinite(amount)||amount<=0||amount>30){alert('Bitte Datum und eine gültige Menge eingeben.');return}
+ if(type==='vacation'&&amount%0.5!==0){alert('Urlaub kann in halben Tagen gebucht werden.');return}
+ if(type==='comp'&&amount%0.25!==0){alert('Freizeitausgleich kann in Viertelstunden gebucht werden.');return}
+ account.entries.push({id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),date,type,amount});
+ persist();renderAll();document.getElementById('absenceAmount').value='1';
+});
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)}
-document.getElementById('csv').onclick=()=>{const rows=[['Datum','Wochentag','Beginn','Ende','Pause Minuten','Netto Minuten','Überstunden Minuten','Abweichung Minuten']];days.forEach(d=>{const k=iso(d),r=get(k),c=calc(k);rows.push([dateFmt(d),['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][d.getDay()],r.start||'',r.end||'',c.ok?60:0,c.ok?c.net:'',c.ok?c.extra:'',c.ok?c.balance:''])});const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'Zeiterfassung_14-12-2026_bis_13-01-2027.csv')};
-document.getElementById('backup').onclick=()=>download(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}),'Zeiterfassung_Backup.json');
-document.getElementById('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error();for(const [k,v] of Object.entries(obj)){if(/^2026-12-(1[4-9]|2[0-9]|3[01])$|^2027-01-(0[1-9]|1[0-3])$/.test(k)&&v&&typeof v==='object'&&typeof v.start==='string'&&typeof v.end==='string')records[k]={start:v.start,end:v.end}}persist();render();alert('Backup wurde geladen.')}catch(err){alert('Die Datei ist kein gültiges Zeiterfassungs-Backup.')}e.target.value=''};
-render();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+document.getElementById('csv').onclick=()=>{const rows=[['Datum','Wochentag','Beginn','Ende','Pause Minuten','Netto Minuten','Tagesabweichung Minuten']];days.forEach(d=>{const k=iso(d),r=get(k),c=calc(k);rows.push([dateFmt(d),['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][d.getDay()],r.start||'',r.end||'',c.ok?60:0,c.ok?c.net:'',c.ok?c.balance:''])});rows.push([]);rows.push(['Kontoeinträge','Datum','Art','Menge']);account.entries.forEach(e=>rows.push(['',e.date,e.type,e.amount]));rows.push(['Eröffnungssaldo Stunden',account.openingMinutes/60]);const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'Zeiterfassung_14-12-2026_bis_13-01-2027.csv')};
+document.getElementById('backup').onclick=()=>download(new Blob([JSON.stringify({records,account},null,2)],{type:'application/json'}),'Zeiterfassung_Backup.json');
+document.getElementById('restore').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const obj=JSON.parse(await f.text());const importedRecords=obj.records||obj;if(!importedRecords||typeof importedRecords!=='object'||Array.isArray(importedRecords))throw Error();for(const [k,v] of Object.entries(importedRecords)){if(/^2026-12-(1[4-9]|2[0-9]|3[01])$|^2027-01-(0[1-9]|1[0-3])$/.test(k)&&v&&typeof v==='object'&&typeof v.start==='string'&&typeof v.end==='string')records[k]={start:v.start,end:v.end}}if(obj.account&&typeof obj.account==='object'){account.openingMinutes=Number.isFinite(obj.account.openingMinutes)?obj.account.openingMinutes:0;account.entries=Array.isArray(obj.account.entries)?obj.account.entries:[]}persist();renderAll();alert('Backup wurde geladen.')}catch(err){alert('Die Datei ist kein gültiges Zeiterfassungs-Backup.')}e.target.value=''};
+renderAll();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
 </script>
 </body></html>
