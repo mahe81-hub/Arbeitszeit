@@ -48,7 +48,7 @@ th{color:var(--muted);font-weight:600;background:#f8fafc}
 <main>
 <section class="summary" aria-label="Monatsübersicht">
 <div class="tile"><span>Arbeitszeit netto</span><strong id="totalNet">0:00 h</strong></div>
-<div class="tile"><span>Überstunden im Zeitraum</span><strong id="totalExtra">0:00 h</strong></div>
+<div class="tile"><span>Arbeitszeit-Saldo im Zeitraum</span><strong id="totalExtra">0:00 h</strong></div>
 <div class="tile"><span>Erfasste Tage</span><strong id="daysCount">0</strong></div>
 <div class="tile"><span>Abgezogene Pausen</span><strong id="totalBreak">0:00 h</strong></div>
 </section>
@@ -124,8 +124,9 @@ function renderDays(){
 }
 function renderWeeks(){
  const weeks=new Map();days.forEach(d=>{const k=weekKey(d);if(!weeks.has(k))weeks.set(k,{start:k,net:0,delta:0,days:0}) ;const c=calc(iso(d));if(c.ok){const w=weeks.get(k);w.net+=c.net;w.delta+=c.balance;w.days++}});
+ account.entries.filter(e=>e.type==='comp').forEach(e=>{const k=weekKey(new Date(e.date+'T12:00:00'));if(!weeks.has(k))weeks.set(k,{start:k,net:0,delta:0,days:0})});
  let running=openingMinutes();let rows='';
- for(const w of weeks.values()){const start=new Date(w.start+'T12:00:00'),end=new Date(start);end.setDate(end.getDate()+6);const keyEnd=iso(end);const comp=account.entries.filter(e=>e.type==='comp'&&e.date>=w.start&&e.date<=keyEnd).reduce((s,e)=>s+Math.round(e.amount*60),0);running+=w.delta-comp;
+ for(const w of Array.from(weeks.values()).sort((a,b)=>a.start.localeCompare(b.start))){const start=new Date(w.start+'T12:00:00'),end=new Date(start);end.setDate(end.getDate()+6);const keyEnd=iso(end);const comp=account.entries.filter(e=>e.type==='comp'&&e.date>=w.start&&e.date<=keyEnd).reduce((s,e)=>s+Math.round(e.amount*60),0);running+=w.delta-comp;
  rows+='<tr><td>'+dateFmt(start)+'–'+dateFmt(end)+'</td><td>'+w.days+'</td><td>'+fmt(w.net)+'</td><td class="'+(w.delta>=0?'plus':'minus')+'">'+(w.delta>0?'+':'')+fmt(w.delta)+'</td><td>'+fmt(comp)+'</td><td class="'+(running>=0?'plus':'minus')+'"><strong>'+(running>0?'+':'')+fmt(running)+'</strong></td></tr>'}
  document.getElementById('weeklySummary').innerHTML='<table><thead><tr><th>Woche</th><th>Tage</th><th>Netto</th><th>Plus / Minus</th><th>Freizeit</th><th>Saldo nach Woche</th></tr></thead><tbody>'+rows+'</tbody></table>';
  const last=days[days.length-1],balance=running;
